@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StadiumPulse — AI Operations Layer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0B1F17;
+    --panel:#122A1F;
+    --panel-2:#0F241A;
+    --line:rgba(234,242,237,0.10);
+    --turf:#3EA05B;
+    --turf-dim:#245C37;
+    --amber:#F2A93B;
+    --red:#E4573D;
+    --text:#EAF2ED;
+    --muted:#8FAF9C;
+    --faint:#5A796B;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:'Inter',sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .display{font-family:'Oswald',sans-serif;text-transform:uppercase;letter-spacing:0.02em;}
+  .mono{font-family:'IBM Plex Mono',monospace;}
+
+  /* ---- Topbar ---- */
+  .topbar{
+    display:flex;align-items:center;gap:24px;
+    padding:14px 28px;
+    border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg, var(--panel), var(--bg));
+  }
+  .brand{display:flex;align-items:center;gap:10px;flex-shrink:0;}
+  .brand-dot{width:10px;height:10px;border-radius:50%;background:var(--turf);box-shadow:0 0 0 3px rgba(62,160,91,0.2);}
+  .brand-text{font-family:'Oswald',sans-serif;font-weight:700;font-size:20px;letter-spacing:0.03em;text-transform:uppercase;}
+  .brand-text span{color:var(--amber);}
+  .ticker-wrap{flex:1;overflow:hidden;position:relative;height:20px;mask-image:linear-gradient(90deg,transparent,black 5%,black 95%,transparent);}
+  .ticker{
+    position:absolute;white-space:nowrap;font-family:'IBM Plex Mono',monospace;
+    font-size:12px;color:var(--muted);letter-spacing:0.03em;
+    animation:scroll 26s linear infinite;
+  }
+  @keyframes scroll{from{transform:translateX(0);}to{transform:translateX(-50%);}}
+  .tabs{display:flex;gap:4px;flex-shrink:0;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:3px;}
+  .tab-btn{
+    font-family:'Oswald',sans-serif;font-size:13px;font-weight:600;letter-spacing:0.03em;text-transform:uppercase;
+    background:transparent;border:none;color:var(--muted);padding:8px 16px;border-radius:6px;cursor:pointer;
+    transition:all .15s ease;
+  }
+  .tab-btn.active{background:var(--turf);color:#062011;}
+  .tab-btn:not(.active):hover{color:var(--text);}
+
+  main{max-width:1180px;margin:0 auto;padding:32px 28px 60px;}
+  .view{display:none;}
+  .view.active{display:block;}
+
+  h1.page-title{font-family:'Oswald',sans-serif;font-size:26px;font-weight:600;margin:0 0 4px;letter-spacing:0.01em;}
+  p.page-sub{color:var(--muted);font-size:14px;margin:0 0 28px;}
+
+  /* ---- Fan view ---- */
+  .fan-layout{display:grid;grid-template-columns:340px 1fr;gap:40px;align-items:start;}
+  .phone{
+    background:var(--panel);border:1px solid var(--line);border-radius:28px;padding:14px;
+    box-shadow:0 20px 50px rgba(0,0,0,0.35);
+  }
+  .phone-screen{
+    background:var(--panel-2);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;height:560px;
+  }
+  .phone-header{
+    padding:16px 16px 12px;border-bottom:1px solid var(--line);
+    display:flex;align-items:center;gap:10px;
+  }
+  .phone-header .avatar{width:32px;height:32px;border-radius:50%;background:var(--turf-dim);display:flex;align-items:center;justify-content:center;font-family:'Oswald',sans-serif;font-weight:600;font-size:13px;color:var(--turf);border:1px solid var(--turf);}
+  .phone-header .who{font-size:13px;font-weight:600;}
+  .phone-header .status{font-size:11px;color:var(--turf);}
+  .status::before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--turf);margin-right:5px;}
+  .lang-row{display:flex;gap:6px;padding:10px 14px;border-bottom:1px solid var(--line);}
+  .lang-chip{
+    font-family:'IBM Plex Mono',monospace;font-size:11px;padding:4px 9px;border-radius:100px;
+    border:1px solid var(--line);color:var(--muted);cursor:pointer;background:transparent;
+  }
+  .lang-chip.active{background:var(--amber);color:#3A2405;border-color:var(--amber);font-weight:600;}
+  .chat-scroll{flex:1;overflow-y:auto;padding:16px 14px;display:flex;flex-direction:column;gap:12px;}
+  .chat-scroll::-webkit-scrollbar{width:4px;}
+  .chat-scroll::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px;}
+  .bubble{max-width:82%;padding:10px 13px;border-radius:14px;font-size:13.5px;line-height:1.45;}
+  .bubble.bot{background:var(--panel);align-self:flex-start;border:1px solid var(--line);border-bottom-left-radius:4px;}
+  .bubble.user{background:var(--turf-dim);align-self:flex-end;border-bottom-right-radius:4px;color:var(--text);}
+  .bubble.alert{border-left:3px solid var(--red);}
+  .typing{align-self:flex-start;padding:10px 13px;background:var(--panel);border:1px solid var(--line);border-radius:14px;border-bottom-left-radius:4px;display:flex;gap:4px;}
+  .typing span{width:5px;height:5px;border-radius:50%;background:var(--muted);animation:blink 1.2s infinite;}
+  .typing span:nth-child(2){animation-delay:.2s;}
+  .typing span:nth-child(3){animation-delay:.4s;}
+  @keyframes blink{0%,60%,100%{opacity:.25;}30%{opacity:1;}}
+  .quick-replies{padding:10px 14px 14px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px;}
+  .qr-btn{
+    font-size:12px;padding:7px 11px;border-radius:8px;background:var(--panel);border:1px solid var(--line);
+    color:var(--text);cursor:pointer;text-align:left;transition:border-color .15s;
+  }
+  .qr-btn:hover{border-color:var(--turf);}
+  .qr-btn:disabled{opacity:.35;cursor:default;}
+
+  .fan-side h2{font-family:'Oswald',sans-serif;font-size:17px;margin:0 0 10px;font-weight:600;}
+  .fan-side p{color:var(--muted);font-size:14px;line-height:1.6;margin:0 0 18px;}
+  .capability{display:flex;gap:12px;padding:14px 0;border-top:1px solid var(--line);}
+  .capability:last-child{border-bottom:1px solid var(--line);}
+  .cap-icon{width:34px;height:34px;border-radius:8px;background:var(--panel);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:var(--amber);font-family:'Oswald',sans-serif;font-weight:700;font-size:14px;}
+  .cap-title{font-size:13.5px;font-weight:600;margin:0 0 2px;}
+  .cap-desc{font-size:12.5px;color:var(--muted);margin:0;}
+
+  /* ---- Ops view ---- */
+  .stat-row{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:28px;}
+  .stat-card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;}
+  .stat-label{font-size:11px;letter-spacing:0.05em;text-transform:uppercase;color:var(--muted);margin:0 0 8px;font-family:'Oswald',sans-serif;}
+  .stat-value{font-family:'IBM Plex Mono',monospace;font-size:26px;font-weight:600;}
+  .stat-trend{font-size:11.5px;margin-top:4px;}
+  .trend-up{color:var(--red);}
+  .trend-down{color:var(--turf);}
+  .trend-flat{color:var(--muted);}
+
+  .ops-grid{display:grid;grid-template-columns:1.15fr 1fr;gap:20px;}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:20px;}
+  .panel-title{font-family:'Oswald',sans-serif;font-size:14px;font-weight:600;letter-spacing:0.02em;text-transform:uppercase;margin:0 0 4px;display:flex;align-items:center;justify-content:space-between;}
+  .panel-sub{font-size:12px;color:var(--muted);margin:0 0 16px;}
+
+  .bowl-wrap{display:flex;justify-content:center;padding:6px 0 4px;}
+  .gate-info{margin-top:14px;padding:12px 14px;background:var(--panel-2);border-radius:8px;border:1px solid var(--line);font-size:13px;}
+  .gate-info .gname{font-family:'Oswald',sans-serif;font-weight:600;font-size:14px;margin-bottom:4px;}
+  .gate-info .g-action{color:var(--amber);font-size:12.5px;margin-top:6px;}
+  .legend{display:flex;gap:16px;justify-content:center;margin-top:10px;font-size:11.5px;color:var(--muted);}
+  .legend span{display:inline-flex;align-items:center;gap:5px;}
+  .legend i{width:8px;height:8px;border-radius:50%;display:inline-block;}
+
+  .summary-item{padding:12px 0;border-top:1px solid var(--line);}
+  .summary-item:first-child{border-top:none;padding-top:0;}
+  .tag{font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;padding:2px 7px;border-radius:4px;letter-spacing:0.03em;}
+  .tag-high{background:rgba(228,87,61,0.18);color:var(--red);}
+  .tag-med{background:rgba(242,169,59,0.18);color:var(--amber);}
+  .tag-low{background:rgba(62,160,91,0.18);color:var(--turf);}
+  .sum-flow{font-size:13px;margin:8px 0 0;line-height:1.5;}
+  .sum-flow b{color:var(--text);font-weight:600;}
+  .sum-flow .arrow{color:var(--faint);margin:0 4px;}
+
+  .feed{max-height:200px;overflow-y:auto;display:flex;flex-direction:column;gap:0;}
+  .feed::-webkit-scrollbar{width:4px;}
+  .feed::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px;}
+  .feed-item{display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:12.5px;}
+  .feed-item:first-child{border-top:none;}
+  .feed-src{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--faint);min-width:56px;padding-top:1px;}
+  .feed-text{color:var(--muted);}
+
+  .sustain-row{display:flex;align-items:center;gap:16px;}
+  .sustain-ring{position:relative;width:78px;height:78px;flex-shrink:0;}
+  .sustain-ring svg{transform:rotate(-90deg);}
+  .ring-bg{fill:none;stroke:var(--line);stroke-width:6;}
+  .ring-fg{fill:none;stroke:var(--turf);stroke-width:6;stroke-linecap:round;transition:stroke-dashoffset 1s ease;}
+  .ring-label{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:600;}
+  .sustain-text p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.5;}
+  .sustain-text b{color:var(--text);}
+
+  @media(max-width:880px){
+    .fan-layout, .ops-grid{grid-template-columns:1fr;}
+    .stat-row{grid-template-columns:repeat(2,1fr);}
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand"><span class="brand-dot"></span><span class="brand-text">Stadium<span>Pulse</span></span></div>
+  <div class="ticker-wrap">
+    <div class="ticker" id="ticker"></div>
+  </div>
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="fan">Fan assistant</button>
+    <button class="tab-btn" data-tab="ops">Ops command</button>
+  </div>
+</div>
+
+<main>
+
+  <!-- FAN VIEW -->
+  <div class="view active" id="fan-view">
+    <h1 class="page-title">Fan assistant</h1>
+    <p class="page-sub">Multilingual GenAI concierge — wayfinding, crowd alerts, accessibility, transport, live at every gate.</p>
+
+    <div class="fan-layout">
+      <div class="phone">
+        <div class="phone-screen">
+          <div class="phone-header">
+            <div class="avatar">SP</div>
+            <div>
+              <div class="who">StadiumPulse</div>
+              <div class="status">Live — Gate zone 3</div>
+            </div>
+          </div>
+          <div class="lang-row" id="lang-row">
+            <button class="lang-chip active" data-lang="EN">EN</button>
+            <button class="lang-chip" data-lang="ES">ES</button>
+            <button class="lang-chip" data-lang="AR">AR</button>
+            <button class="lang-chip" data-lang="FR">FR</button>
+          </div>
+          <div class="chat-scroll" id="chat-scroll">
+            <div class="bubble bot">Hi! I'm StadiumPulse. Ask me about gates, seats, accessibility, or transport — I answer in your language, live.</div>
+          </div>
+          <div class="quick-replies" id="quick-replies"></div>
+        </div>
+      </div>
+
+      <div class="fan-side">
+        <h2>One assistant, every fan need</h2>
+        <p>StadiumPulse runs on live stadium sensor and camera data, so every answer reflects what's happening right now — not a static map.</p>
+
+        <div class="capability">
+          <div class="cap-icon">→</div>
+          <div>
+            <p class="cap-title">Live wayfinding</p>
+            <p class="cap-desc">Seat, gate, restroom and food directions, adjusted for real-time congestion.</p>
+          </div>
+        </div>
+        <div class="capability">
+          <div class="cap-icon">!</div>
+          <div>
+            <p class="cap-title">Crowd alerts</p>
+            <p class="cap-desc">Proactive nudges to a quieter gate before a bottleneck forms.</p>
+          </div>
+        </div>
+        <div class="capability">
+          <div class="cap-icon">♿</div>
+          <div>
+            <p class="cap-title">Accessibility routing</p>
+            <p class="cap-desc">Step-free paths, lift locations, and companion seating support.</p>
+          </div>
+        </div>
+        <div class="capability">
+          <div class="cap-icon">✓</div>
+          <div>
+            <p class="cap-title">Multilingual, always</p>
+            <p class="cap-desc">Auto-detects language; venue terms like gate codes stay untranslated.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- OPS VIEW -->
+  <div class="view" id="ops-view">
+    <h1 class="page-title">Ops command</h1>
+    <p class="page-sub">Real-time operational intelligence for staff and volunteers — one view across gates, incidents, and sustainability.</p>
+
+    <div class="stat-row">
+      <div class="stat-card">
+        <p class="stat-label">Avg gate wait</p>
+        <p class="stat-value" id="stat-wait">6.4<span style="font-size:14px;color:var(--muted);"> min</span></p>
+        <p class="stat-trend trend-down">↓ 12% vs last hour</p>
+      </div>
+      <div class="stat-card">
+        <p class="stat-label">Active incidents</p>
+        <p class="stat-value" id="stat-incidents">3</p>
+        <p class="stat-trend trend-flat">1 high priority</p>
+      </div>
+      <div class="stat-card">
+        <p class="stat-label">Volunteers deployed</p>
+        <p class="stat-value">142<span style="font-size:14px;color:var(--muted);">/160</span></p>
+        <p class="stat-trend trend-up">↑ 8 to Gate 3</p>
+      </div>
+      <div class="stat-card">
+        <p class="stat-label">Shuttle fill rate</p>
+        <p class="stat-value">81<span style="font-size:14px;color:var(--muted);">%</span></p>
+        <p class="stat-trend trend-down">On target</p>
+      </div>
+    </div>
+
+    <div class="ops-grid">
+      <div>
+        <div class="panel">
+          <p class="panel-title">Gate congestion map</p>
+          <p class="panel-sub">Click a gate for status and recommended action.</p>
+          <div class="bowl-wrap" id="bowl-wrap"></div>
+          <div class="legend">
+            <span><i style="background:var(--turf)"></i>Clear</span>
+            <span><i style="background:var(--amber)"></i>Busy</span>
+            <span><i style="background:var(--red)"></i>Congested</span>
+          </div>
+          <div class="gate-info" id="gate-info">
+            <div class="gname">Select a gate</div>
+            <div style="color:var(--muted);">Live congestion, volunteer count, and suggested action will appear here.</div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <p class="panel-title">Live signal feed</p>
+          <p class="panel-sub">Raw inputs from cameras, radios, and social listening.</p>
+          <div class="feed" id="feed"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="panel">
+          <p class="panel-title">AI incident summary</p>
+          <p class="panel-sub">Auto-generated from the signal feed every 60 seconds.</p>
+          <div id="summary-list"></div>
+        </div>
+
+        <div class="panel">
+          <p class="panel-title">Sustainability</p>
+          <p class="panel-sub">Shuttle optimization impact, this match day.</p>
+          <div class="sustain-row">
+            <div class="sustain-ring">
+              <svg width="78" height="78" viewBox="0 0 78 78">
+                <circle class="ring-bg" cx="39" cy="39" r="32"/>
+                <circle class="ring-fg" cx="39" cy="39" r="32" stroke-dasharray="201" stroke-dashoffset="60"/>
+              </svg>
+              <div class="ring-label">70%</div>
+            </div>
+            <div class="sustain-text">
+              <p><b>4,120 kg CO₂</b> saved today via AI-routed shuttles and dynamic dispatch instead of fixed schedules.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+/* ---------- Tabs ---------- */
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+    document.getElementById(btn.dataset.tab+'-view').classList.add('active');
+  });
+});
+
+/* ---------- Ticker ---------- */
+const tickerFacts = [
+  "GATE 3 · congestion +18% · rerouting advised",
+  "SHUTTLE FLEET · 81% fill rate · 6 units active",
+  "TRANSLATION REQUESTS · 214 last hour · top: ES, AR",
+  "ACCESSIBILITY · 12 escort requests fulfilled",
+  "AVG WAIT · 6.4 min · down from 9.1 min at kickoff"
+];
+const tickerEl = document.getElementById('ticker');
+tickerEl.textContent = (tickerFacts.join('     •     ') + '     •     ').repeat(2);
+
+/* ---------- Fan chat demo ---------- */
+const chatScroll = document.getElementById('chat-scroll');
+const quickReplies = document.getElementById('quick-replies');
+const langChips = document.querySelectorAll('.lang-chip');
+let currentLang = 'EN';
+
+const strings = {
+  EN: {
+    q1:"Where's my seat, Section 214?", a1:"Section 214 is via Gate 5, upper concourse. Head up the east ramp — about 4 minutes from here.",
+    q2:"Is Gate 3 crowded?", a2:"Gate 3 is at 82% capacity right now. I'd suggest Gate 5 instead — it's clear and only 90 seconds further.",
+    q3:"Step-free route to my seat?", a3:"Step-free path: Gate 5 → lift B → concourse level 2 → Section 214. A volunteer is stationed at lift B if you need help.",
+    q4:"How do I get back to the hotel?", a4:"Shuttle Line 2 picks up at the East Plaza, departing every 8 minutes post-match. Next pickup: 9 min."
+  },
+  ES: {
+    q1:"¿Dónde está mi asiento, Sección 214?", a1:"La Sección 214 es por la Puerta 5, nivel superior. Sube por la rampa este — unos 4 minutos desde aquí.",
+    q2:"¿Está lleno la Puerta 3?", a2:"La Puerta 3 está al 82% de capacidad. Te recomiendo la Puerta 5 — está despejada y solo 90 segundos más lejos.",
+    q3:"¿Ruta sin escalones a mi asiento?", a3:"Ruta accesible: Puerta 5 → ascensor B → nivel 2 → Sección 214. Hay un voluntario en el ascensor B si necesitas ayuda.",
+    q4:"¿Cómo vuelvo al hotel?", a4:"La lanzadera Línea 2 sale de la Plaza Este cada 8 minutos tras el partido. Próxima salida: 9 min."
+  },
+  AR: {
+    q1:"أين مقعدي، القسم 214؟", a1:"القسم 214 عبر البوابة 5، الطابق العلوي. اتجه إلى المنحدر الشرقي — حوالي 4 دقائق من هنا.",
+    q2:"هل البوابة 3 مزدحمة؟", a2:"البوابة 3 تعمل بسعة 82٪ الآن. أقترح البوابة 5 بدلاً منها — إنها خالية وأبعد بـ90 ثانية فقط.",
+    q3:"مسار بدون درجات إلى مقعدي؟", a3:"المسار السهل: البوابة 5 ← المصعد B ← الطابق 2 ← القسم 214. يوجد متطوع عند المصعد B إذا احتجت مساعدة.",
+    q4:"كيف أعود إلى الفندق؟", a4:"الحافلة المكوكية خط 2 تنطلق من الساحة الشرقية كل 8 دقائق بعد المباراة. الرحلة القادمة خلال 9 دقائق."
+  },
+  FR: {
+    q1:"Où est ma place, Section 214 ?", a1:"La Section 214 est via la Porte 5, niveau supérieur. Prenez la rampe est — environ 4 minutes d'ici.",
+    q2:"La Porte 3 est-elle bondée ?", a2:"La Porte 3 est à 82% de capacité. Je recommande la Porte 5 — elle est dégagée, seulement 90 secondes de plus.",
+    q3:"Itinéraire sans marches vers ma place ?", a3:"Itinéraire accessible : Porte 5 → ascenseur B → niveau 2 → Section 214. Un bénévole est présent à l'ascenseur B.",
+    q4:"Comment rentrer à l'hôtel ?", a4:"La navette Ligne 2 part de la Place Est toutes les 8 minutes après le match. Prochain départ : 9 min."
+  }
+};
+
+function renderQuickReplies(){
+  const s = strings[currentLang];
+  quickReplies.innerHTML = '';
+  ['q1','q2','q3','q4'].forEach(key=>{
+    const b = document.createElement('button');
+    b.className = 'qr-btn';
+    b.textContent = s[key];
+    b.addEventListener('click', ()=>sendMessage(key, b));
+    quickReplies.appendChild(b);
+  });
+}
+
+function sendMessage(key, btnEl){
+  const s = strings[currentLang];
+  document.querySelectorAll('.qr-btn').forEach(b=>b.disabled = true);
+
+  const userBubble = document.createElement('div');
+  userBubble.className = 'bubble user';
+  userBubble.textContent = s[key];
+  chatScroll.appendChild(userBubble);
+  chatScroll.scrollTop = chatScroll.scrollHeight;
+
+  const typing = document.createElement('div');
+  typing.className = 'typing';
+  typing.innerHTML = '<span></span><span></span><span></span>';
+  chatScroll.appendChild(typing);
+  chatScroll.scrollTop = chatScroll.scrollHeight;
+
+  setTimeout(()=>{
+    typing.remove();
+    const botBubble = document.createElement('div');
+    botBubble.className = 'bubble bot' + (key==='q2' ? ' alert' : '');
+    botBubble.textContent = s['a'+key.slice(1)];
+    chatScroll.appendChild(botBubble);
+    chatScroll.scrollTop = chatScroll.scrollHeight;
+    document.querySelectorAll('.qr-btn').forEach(b=>b.disabled = false);
+  }, 900);
+}
+
+langChips.forEach(chip=>{
+  chip.addEventListener('click', ()=>{
+    langChips.forEach(c=>c.classList.remove('active'));
+    chip.classList.add('active');
+    currentLang = chip.dataset.lang;
+    renderQuickReplies();
+  });
+});
+renderQuickReplies();
+
+/* ---------- Ops: stadium bowl ---------- */
+const gates = [
+  {id:'G1', x:340, y:40,  status:'clear',     wait:'2 min', vol:6,  action:'No action needed — flow is normal.'},
+  {id:'G2', x:470, y:80,  status:'busy',      wait:'5 min', vol:8,  action:'Monitor — approaching 70% capacity.'},
+  {id:'G3', x:540, y:190, status:'congested', wait:'11 min',vol:14, action:'Reroute fans to Gate 5. 4 extra volunteers dispatched.'},
+  {id:'G4', x:520, y:320, status:'busy',      wait:'6 min', vol:9,  action:'Watch closely over next 15 minutes.'},
+  {id:'G5', x:400, y:380, status:'clear',     wait:'2 min', vol:7,  action:'Good alternate — being surfaced to fans via app.'},
+  {id:'G6', x:260, y:370, status:'clear',     wait:'3 min', vol:6,  action:'No action needed.'},
+  {id:'G7', x:150, y:290, status:'busy',      wait:'5 min', vol:8,  action:'Volunteer support requested for wayfinding.'},
+  {id:'G8', x:130, y:150, status:'clear',     wait:'2 min', vol:5,  action:'No action needed.'}
+];
+const statusColor = {clear:'var(--turf)', busy:'var(--amber)', congested:'var(--red)'};
+const statusLabel = {clear:'Clear', busy:'Busy', congested:'Congested'};
+
+function buildBowl(){
+  const w=620,h=420;
+  let svg = `<svg width="100%" viewBox="0 0 ${w} ${h}" style="max-width:520px;">`;
+  svg += `<ellipse cx="335" cy="210" rx="230" ry="170" fill="none" stroke="var(--faint)" stroke-width="1" opacity="0.4"/>`;
+  svg += `<ellipse cx="335" cy="210" rx="140" ry="90" fill="var(--turf-dim)" opacity="0.25" stroke="var(--turf-dim)" stroke-width="1"/>`;
+  svg += `<text x="335" y="215" text-anchor="middle" fill="var(--muted)" font-family="Oswald, sans-serif" font-size="12" letter-spacing="2">PITCH</text>`;
+  gates.forEach(g=>{
+    svg += `<g class="gate-node" data-id="${g.id}" style="cursor:pointer;">
+      <circle cx="${g.x}" cy="${g.y}" r="16" fill="${statusColor[g.status]}" opacity="0.9"/>
+      <circle cx="${g.x}" cy="${g.y}" r="16" fill="none" stroke="${statusColor[g.status]}" stroke-width="2" opacity="0.35">
+        <animate attributeName="r" values="16;24;16" dur="2.4s" repeatCount="indefinite"/>
+        <animate attributeName="opacity" values="0.35;0;0.35" dur="2.4s" repeatCount="indefinite"/>
+      </circle>
+      <text x="${g.x}" y="${g.y+4}" text-anchor="middle" fill="#062011" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600">${g.id}</text>
+    </g>`;
+  });
+  svg += `</svg>`;
+  document.getElementById('bowl-wrap').innerHTML = svg;
+
+  document.querySelectorAll('.gate-node').forEach(node=>{
+    node.addEventListener('click', ()=>{
+      const g = gates.find(x=>x.id === node.dataset.id);
+      document.getElementById('gate-info').innerHTML = `
+        <div class="gname">${g.id} — ${statusLabel[g.status]}</div>
+        <div style="color:var(--muted);">Wait time ${g.wait} · ${g.vol} volunteers on site</div>
+        <div class="g-action">${g.action}</div>
+      `;
+    });
+  });
+}
+buildBowl();
+
+/* ---------- Ops: AI summary ---------- */
+const summaries = [
+  {tag:'high', issue:'Congestion building', loc:'Gate 3, east concourse', action:'Redirect fans to Gate 5, deploy 4 volunteers'},
+  {tag:'med',  issue:'Long queue at food stall B12', loc:'Level 2, Section 210', action:'Open second register, monitor for 10 min'},
+  {tag:'low',  issue:'Minor signage confusion reported', loc:'Gate 7 entrance', action:'Volunteer stationed, no further action'}
+];
+function renderSummary(){
+  const list = document.getElementById('summary-list');
+  list.innerHTML = summaries.map(s=>`
+    <div class="summary-item">
+      <span class="tag tag-${s.tag}">${s.tag.toUpperCase()}</span>
+      <p class="sum-flow"><b>${s.issue}</b><span class="arrow">→</span>${s.loc}<span class="arrow">→</span>${s.action}</p>
+    </div>
+  `).join('');
+}
+renderSummary();
+
+/* ---------- Ops: live feed ---------- */
+const feedItems = [
+  {src:'CAMERA', text:'Density spike detected, Gate 3 north entry'},
+  {src:'RADIO', text:'Volunteer team 4 en route to Gate 3'},
+  {src:'SOCIAL', text:'12 mentions of "long line" near Section 210'},
+  {src:'SENSOR', text:'Shuttle Line 2 at 84% capacity, on schedule'},
+  {src:'CAMERA', text:'Gate 5 flow normal, capacity 41%'},
+  {src:'RADIO', text:'Medical request cleared at Section 118'},
+];
+function renderFeed(){
+  document.getElementById('feed').innerHTML = feedItems.map(f=>`
+    <div class="feed-item"><span class="feed-src">${f.src}</span><span class="feed-text">${f.text}</span></div>
+  `).join('');
+}
+renderFeed();
+
+/* ---------- Live stat pulse ---------- */
+setInterval(()=>{
+  const waitEl = document.getElementById('stat-wait');
+  const base = 6.4 + (Math.random()*0.6 - 0.3);
+  waitEl.innerHTML = base.toFixed(1) + '<span style="font-size:14px;color:var(--muted);"> min</span>';
+}, 4000);
+</script>
+
+</body>
+</html>
